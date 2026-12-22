@@ -78,7 +78,6 @@ def solve_cholesky(A, b, **kwargs):
     return torch.cholesky_solve(b.unsqueeze(1), A, **kwargs).squeeze(1)
 
 
-@torch.jit.script
 def estimate_smallest_singular_value(U) -> Tuple[Tensor, Tensor]:
     """Given upper triangular matrix ``U`` estimate the smallest singular
     value and the correspondent right singular vector in O(n**2) operations.
@@ -118,7 +117,7 @@ def estimate_smallest_singular_value(U) -> Tuple[Tensor, Tensor]:
             p[k+1:] = pm
 
     # The system `U v = w` is solved using backward substitution.
-    v = torch.triangular_solve(w.view(-1,1), U)[0].view(-1)
+    v = solve_triangular(U, w)
     v_norm = norm(v)
 
     s_min = norm(w) / v_norm  # Smallest singular value
