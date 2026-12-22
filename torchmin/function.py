@@ -21,7 +21,6 @@ de_value = namedtuple('de_value', ['f', 'grad'])
 vf_value = namedtuple('vf_value', ['f', 'jacp', 'jac'])
 
 
-@torch.jit.script
 class JacobianLinearOperator(object):
     def __init__(self,
                  x: Tensor,
