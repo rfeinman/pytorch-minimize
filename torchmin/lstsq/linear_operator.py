@@ -1,32 +1,21 @@
 import torch
-import torch.autograd as autograd
-from torch._vmap_internals import _vmap
 
 
-def jacobian_dense(fun, x, vectorize=True):
-    x = x.detach().requires_grad_(True)
-    return autograd.functional.jacobian(fun, x, vectorize=vectorize)
+def jacobian_dense(fun, x):
+    return torch.func.jacfwd(fun)(x.detach())
 
 
 def jacobian_linop(fun, x, return_f=False):
-    x = x.detach().requires_grad_(True)
-    with torch.enable_grad():
-        f = fun(x)
+    x = x.detach()
+    f, vjp_func = torch.func.vjp(fun, x)
 
     # vector-jacobian product
     def vjp(v):
-        v = v.view_as(f)
-        vjp, = autograd.grad(f, x, v, retain_graph=True)
-        return vjp.view(-1)
+        return vjp_func(v.view_as(f))[0].reshape(-1)
 
     # jacobian-vector product
-    gf = torch.zeros_like(f, requires_grad=True)
-    with torch.enable_grad():
-        gx, = autograd.grad(f, x, gf, create_graph=True)
     def jvp(v):
-        v = v.view_as(x)
-        jvp, = autograd.grad(gx, gf, v, retain_graph=True)
-        return jvp.view(-1)
+        return torch.func.jvp(fun, (x,), (v.view_as(x),))[1].reshape(-1)
 
     jac = TorchLinearOperator((f.numel(), x.numel()), matvec=jvp, rmatvec=vjp)
 
@@ -50,8 +39,8 @@ class TorchLinearOperator(object):
 
     def matmat(self, X):
         try:
-            return _vmap(self.matvec)(X.T).T
-        except:
+            return torch.func.vmap(self.matvec)(X.T).T
+        except Exception:
             return torch.hstack([self.matvec(col).view(-1,1) for col in X.T])
 
     def transpose(self):
