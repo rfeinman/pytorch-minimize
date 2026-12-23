@@ -53,6 +53,27 @@ def problem(request):
 # Tests
 # =============================================================================
 
+@pytest.mark.parametrize('method', ALL_METHODS)
+@pytest.mark.parametrize('stop,nit,status,message', [
+    (True, 1, 5, 'Stopped by the user through the callback function.'),
+    (None, 3, 1, 'Maximum number of iterations has been exceeded.'),
+], ids=['stop', 'continue'])
+def test_callback_stop(method, stop, nit, status, message, rosenbrock_problem):
+    """Test that a true return value from the callback stops the method."""
+    result = minimize(
+        rosenbrock_problem['objective'],
+        rosenbrock_problem['x0'],
+        method=method,
+        max_iter=3,
+        callback=lambda x: stop,
+    )
+
+    assert result.nit == nit
+    assert result.status == status
+    assert not result.success
+    assert result.message == message
+
+
 @pytest.mark.parametrize('problem', PROBLEMS, indirect=True)
 @pytest.mark.parametrize('method', ALL_METHODS)
 def test_minimize(method, problem):
