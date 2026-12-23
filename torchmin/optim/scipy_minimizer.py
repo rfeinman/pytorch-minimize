@@ -4,7 +4,6 @@ import torch
 from functools import reduce
 from torch.optim import Optimizer
 from scipy import optimize
-from torch._vmap_internals import _vmap
 from torch.autograd.functional import (_construct_standard_basis_for,
                                        _grad_postprocess, _tuple_postprocess,
                                        _as_tuple)
@@ -16,7 +15,7 @@ def _build_bounds(bounds, params, numel_total):
 
     lb = np.full(numel_total, -np.inf)
     ub = np.full(numel_total, np.inf)
-    keep_feasible = np.zeros(numel_total, dtype=np.bool)
+    keep_feasible = np.zeros(numel_total, dtype=bool)
 
     def process_bound(x, numel):
         if isinstance(x, torch.Tensor):
@@ -74,7 +73,7 @@ def _jacobian(inputs, outputs):
             vj[el_idx] = torch.zeros_like(inputs[el_idx])
         return tuple(vj)
 
-    jacobians_of_flat_output = _vmap(vjp)(grad_outputs)
+    jacobians_of_flat_output = torch.func.vmap(vjp)(grad_outputs)
 
     jacobian_input_output = []
     for jac, input_i in zip(jacobians_of_flat_output, inputs):

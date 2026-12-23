@@ -1,6 +1,5 @@
 import torch
 import torch.autograd as autograd
-from torch._vmap_internals import _vmap
 
 
 def jacobian_dense(fun, x, vectorize=True):
@@ -50,8 +49,8 @@ class TorchLinearOperator(object):
 
     def matmat(self, X):
         try:
-            return _vmap(self.matvec)(X.T).T
-        except:
+            return torch.func.vmap(self.matvec)(X.T).T
+        except Exception:
             return torch.hstack([self.matvec(col).view(-1,1) for col in X.T])
 
     def transpose(self):
