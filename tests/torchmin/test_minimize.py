@@ -70,3 +70,13 @@ def test_minimize(method, problem):
         rtol=1e-4, atol=1e-3,
         msg=f"Solution incorrect for method {method} on {problem['name']}"
     )
+
+
+@pytest.mark.parametrize('method', ALL_METHODS)
+def test_minimize_x0_is_solution(method):
+    """Starting at the minimum should succeed without moving."""
+    x0 = torch.ones(5)
+    result = minimize(lambda x: (x - 1).square().sum(), x0, method=method)
+
+    assert result.success, f"{method}: {result.message}"
+    torch.testing.assert_close(result.x, x0)

@@ -179,6 +179,10 @@ def _minimize_trust_region(fun, x0, subproblem=None, initial_trust_radius=1.,
 
     # search for the function min
     # do not even start if the gradient is small enough
+    if m.jac_mag < gtol:
+        warnflag = 0
+        max_iter = 0
+
     while k < max_iter:
 
         # Solve the sub-problem.
