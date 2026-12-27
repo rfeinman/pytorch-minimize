@@ -69,17 +69,28 @@ class ScalarFunction(object):
         return super(ScalarFunction, cls).__new__(cls)
 
     def __init__(self, fun, x_shape, hessp=False, hess=False,
-                 twice_diffable=True, hess_mode='jacrev'):
+                 twice_diffable=True, hess_mode='jacrev',
+                 hess_chunk_size=None):
         if hess_mode not in ('jacrev', 'jacfwd'):
             raise ValueError(
                 f"Invalid hess_mode '{hess_mode}'. Expected 'jacrev' or 'jacfwd'."
             )
+        if hess_chunk_size is not None:
+            if hess_mode != 'jacrev':
+                raise ValueError(
+                    "hess_chunk_size is only supported when hess_mode='jacrev'."
+                )
+            if not isinstance(hess_chunk_size, int) or hess_chunk_size <= 0:
+                raise ValueError(
+                    "hess_chunk_size must be a positive integer or None."
+                )
         self._fun = fun
         self._x_shape = x_shape
         self._hessp = hessp
         self._hess = hess
         self._twice_diffable = twice_diffable
         self._hess_mode = hess_mode
+        self._hess_chunk_size = hess_chunk_size
         self.nfev = 0
 
         if self._hessp or self._hess:
@@ -90,10 +101,14 @@ class ScalarFunction(object):
             def _grad_with_aux(z):
                 g, val = self._grad_and_val(z)
                 return g, (val, g)
-            jac_fn = (
-                torch.func.jacrev if hess_mode == 'jacrev' else torch.func.jacfwd
-            )
-            self._hess_fn = jac_fn(_grad_with_aux, has_aux=True)
+            if hess_mode == 'jacrev':
+                self._hess_fn = torch.func.jacrev(
+                    _grad_with_aux, has_aux=True, chunk_size=hess_chunk_size
+                )
+            else:
+                self._hess_fn = torch.func.jacfwd(
+                    _grad_with_aux, has_aux=True
+                )
         else:
             self._hess_fn = None
 

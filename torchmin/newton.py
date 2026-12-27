@@ -225,8 +225,8 @@ def _minimize_newton_cg(
 @torch.no_grad()
 def _minimize_newton_exact(
         fun, x0, lr=1., max_iter=None, line_search='strong-wolfe', xtol=1e-5,
-        normp=1, tikhonov=0., handle_npd='grad', callback=None, disp=0,
-        return_all=False):
+        normp=1, tikhonov=0., handle_npd='grad', hess_mode='jacrev',
+        hess_chunk_size=None, callback=None, disp=0, return_all=False):
     """Minimize a scalar function of one or more variables using the
     Newton-Raphson method.
 
@@ -264,6 +264,13 @@ def _minimize_newton_exact(
             * 'lu' : solve the inverse hessian with LU factorization
             * 'eig' : use symmetric eigendecomposition to determine a
               diagonal regularization parameter
+    hess_mode : str
+        Strategy used by :class:`ScalarFunction` to compute the Hessian.
+        One of ``{'jacrev', 'jacfwd'}``. Defaults to ``'jacrev'``.
+    hess_chunk_size : int, optional
+        Chunk size passed to ``torch.func.jacrev`` when computing the Hessian.
+        Setting a smaller chunk size reduces peak memory usage for high-
+        dimensional problems. Only supported when ``hess_mode='jacrev'``.
     callback : callable, optional
         Function to call after each iteration with the current parameter
         state, e.g. ``callback(x)``.
@@ -285,7 +292,10 @@ def _minimize_newton_exact(
         max_iter = x0.numel() * 200
 
     # Construct scalar objective function
-    sf = ScalarFunction(fun, x0.shape, hess=True)
+    sf = ScalarFunction(
+        fun, x0.shape, hess=True,
+        hess_mode=hess_mode, hess_chunk_size=hess_chunk_size
+    )
     closure = sf.closure
     if line_search == 'strong-wolfe':
         dir_evaluate = sf.dir_evaluate
