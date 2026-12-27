@@ -288,6 +288,7 @@ def _minimize_lbfgsb(
 
         if callback is not None:
             if callback(x_new.view_as(x0)):
+                f, x, g = f_new, x_new, g_new
                 warnflag = 5
                 msg = _status_message['callback_stop']
                 break

@@ -117,7 +117,8 @@ class BaseQuadraticSubproblem(ABC):
 def _minimize_trust_region(fun, x0, subproblem=None, initial_trust_radius=1.,
                            max_trust_radius=1000., eta=0.15, gtol=1e-4,
                            max_iter=None, disp=False, return_all=False,
-                           callback=None):
+                           callback=None, hess_mode='jacrev',
+                           hess_chunk_size=None):
     """
     Minimization of scalar function of one or more variables using a
     trust-region algorithm.
@@ -136,6 +137,13 @@ def _minimize_trust_region(fun, x0, subproblem=None, initial_trust_radius=1.,
             Maximum number of iterations to perform.
         disp : bool
             If True, print convergence message.
+        hess_mode : str
+            Strategy for explicit Hessian computation (``'jacrev'`` or
+            ``'jacfwd'``). Only used by full-Hessian subproblems.
+        hess_chunk_size : int, optional
+            Chunk size for ``torch.func.jacrev`` to reduce peak memory usage
+            for high-dimensional problems. Only supported when
+            ``hess_mode='jacrev'``.
 
     This function is called by :func:`torchmin.minimize`.
     It is not supposed to be called directly.
@@ -160,7 +168,10 @@ def _minimize_trust_region(fun, x0, subproblem=None, initial_trust_radius=1.,
 
     # Construct scalar objective function
     hessp = subproblem.hess_prod
-    sf = ScalarFunction(fun, x0.shape, hessp=hessp, hess=not hessp)
+    sf = ScalarFunction(
+        fun, x0.shape, hessp=hessp, hess=not hessp,
+        hess_mode=hess_mode, hess_chunk_size=hess_chunk_size
+    )
     closure = sf.closure
 
     # init the search status
