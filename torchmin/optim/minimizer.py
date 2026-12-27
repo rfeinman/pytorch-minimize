@@ -86,17 +86,17 @@ class Minimizer(Optimizer):
             params.append(p)
         return torch.cat(params)
 
-    def _gather_flat_grad(self):
-        grads = []
-        for p in self._params:
-            if p.grad is None:
-                g = p.new_zeros(p.numel())
-            elif p.grad.is_sparse:
-                g = p.grad.to_dense().view(-1)
+    def _flatten_tensors(self, tensors):
+        views = []
+        for t, p in zip(tensors, self._params):
+            if t is None:
+                v = p.new_zeros(p.numel())
+            elif t.is_sparse:
+                v = t.to_dense().reshape(-1)
             else:
-                g = p.grad.view(-1)
-            grads.append(g)
-        return torch.cat(grads)
+                v = t.reshape(-1)
+            views.append(v)
+        return torch.cat(views)
 
     def _set_flat_param(self, value):
         offset = 0
@@ -113,20 +113,26 @@ class Minimizer(Optimizer):
         self._set_flat_param(x)
         with torch.enable_grad():
             f = self._closure()
-            f.backward(create_graph=self._hessp or self._hess)
-            grad = self._gather_flat_grad()
+            grads = torch.autograd.grad(
+                f, self._params,
+                create_graph=self._hessp or self._hess,
+                allow_unused=True,
+            )
+            grad = self._flatten_tensors(grads)
 
         grad_out = grad.detach().clone()
         hessp = None
         hess = None
         if self._hessp or self._hess:
-            grad_accum = grad.detach().clone()
             def hvp(v):
                 assert v.shape == grad.shape
-                grad.backward(gradient=v, retain_graph=True)
-                output = self._gather_flat_grad().detach() - grad_accum
-                grad_accum.add_(output)
-                return output
+                hvps = torch.autograd.grad(
+                    grad, self._params,
+                    grad_outputs=v,
+                    retain_graph=True,
+                    allow_unused=True,
+                )
+                return self._flatten_tensors(hvps).detach()
 
             numel = self._numel()
             if self._hessp:
@@ -146,8 +152,8 @@ class Minimizer(Optimizer):
         self._set_flat_param(x + d.mul(t))
         with torch.enable_grad():
             f = self._closure()
-        f.backward()
-        grad = self._gather_flat_grad()
+            grads = torch.autograd.grad(f, self._params, allow_unused=True)
+            grad = self._flatten_tensors(grads).detach()
         self._set_flat_param(x)
 
         return de_value(f=float(f), grad=grad)
