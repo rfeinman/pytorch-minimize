@@ -70,3 +70,22 @@ def test_minimize(method, problem):
         rtol=1e-4, atol=1e-3,
         msg=f"Solution incorrect for method {method} on {problem['name']}"
     )
+
+
+@pytest.mark.parametrize('method', ['newton-exact', 'trust-exact', 'dogleg'])
+@pytest.mark.parametrize('options', [
+    {'hess_chunk_size': 1},
+    {'hess_mode': 'jacfwd'},
+])
+def test_minimize_hess_options(method, options, rosenbrock_problem):
+    """Test hess_chunk_size and hess_mode options on full-Hessian solvers."""
+    result = minimize(
+        rosenbrock_problem['objective'],
+        rosenbrock_problem['x0'],
+        method=method,
+        options=options,
+    )
+    torch.testing.assert_close(
+        result.x, rosenbrock_problem['solution'],
+        rtol=1e-4, atol=1e-3,
+    )

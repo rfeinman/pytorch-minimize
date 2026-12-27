@@ -58,6 +58,26 @@ class TestScalarFunction:
         with pytest.raises(ValueError, match="Invalid hess_mode"):
             ScalarFunction(rosen, (3,), hess=True, hess_mode='invalid')
 
+    @pytest.mark.parametrize('chunk_size', [1, 2, 4])
+    def test_hess_chunk_size(self, chunk_size):
+        x = torch.tensor([1.2, -0.5, 0.8, 0.3], dtype=torch.float64)
+        sf_ref = ScalarFunction(rosen, x.shape, hess=True)
+        sf_chunked = ScalarFunction(
+            rosen, x.shape, hess=True, hess_chunk_size=chunk_size
+        )
+        r_ref = sf_ref.closure(x)
+        r_chunked = sf_chunked.closure(x)
+        torch.testing.assert_close(r_chunked.f, r_ref.f)
+        torch.testing.assert_close(r_chunked.grad, r_ref.grad)
+        torch.testing.assert_close(r_chunked.hess, r_ref.hess)
+
+    def test_hess_chunk_size_validation(self):
+        with pytest.raises(ValueError, match="only supported when hess_mode='jacrev'"):
+            ScalarFunction(rosen, (3,), hess=True, hess_mode='jacfwd', hess_chunk_size=2)
+        for bad in (0, -1, 1.5):
+            with pytest.raises(ValueError, match="positive integer"):
+                ScalarFunction(rosen, (3,), hess=True, hess_chunk_size=bad)
+
     @pytest.mark.parametrize('twice_diffable', [True, False])
     def test_hessp(self, twice_diffable):
         x = torch.tensor([1.2, -0.5, 0.8], dtype=torch.float64)
