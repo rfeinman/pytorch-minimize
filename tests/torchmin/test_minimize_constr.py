@@ -315,3 +315,39 @@ def test_lbfgsb_active_constraints():
 
     assert abs(result.fun - expected_f) < 1e-4, \
         f"Function value {result.fun} not close to expected {expected_f}"
+
+
+@pytest.mark.parametrize('dtype', [torch.float32, torch.float64])
+@pytest.mark.parametrize('shape', [(2,), (1, 2)])
+@pytest.mark.parametrize('stop_after', [1, 2, None])
+def test_lbfgsb_callback_result(dtype, shape, stop_after):
+    x0 = torch.full(shape, 0.5, dtype=dtype)
+    target = x0.new_tensor([2., 1.]).reshape(shape)
+    weights = x0.new_tensor([1., 4.]).reshape(shape)
+    points = []
+
+    def fun(x):
+        return 0.5 * ((x - target).square() * weights).sum()
+
+    def callback(x):
+        points.append(x.clone())
+        return None if stop_after is None else len(points) == stop_after
+
+    result = minimize_constr(
+        fun, x0, method='l-bfgs-b', bounds=(0., 1.5), callback=callback,
+        options=dict(max_iter=2, return_all=True))
+    control = minimize_constr(
+        fun, x0, method='l-bfgs-b', bounds=(0., 1.5), max_iter=stop_after or 2)
+
+    torch.testing.assert_close(result.x, points[-1])
+    torch.testing.assert_close(result.x, control.x)
+    torch.testing.assert_close(result.fun, fun(points[-1]))
+    torch.testing.assert_close(result.grad, (points[-1] - target) * weights)
+    torch.testing.assert_close(x0, torch.full(shape, 0.5, dtype=dtype))
+    assert result.x.shape == result.grad.shape == x0.shape
+    assert result.nit == len(points) == (stop_after or 2)
+    assert result.nfev == control.nfev
+    assert result.status == (5 if stop_after is not None else control.status)
+    assert len(result.allvecs) == len(points) + 1
+    for saved, observed in zip(result.allvecs[1:], points):
+        torch.testing.assert_close(saved, observed)
