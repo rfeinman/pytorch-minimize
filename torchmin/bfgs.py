@@ -186,6 +186,12 @@ def _minimize_bfgs_core(
     # BFGS iterations
     for n_iter in range(1, max_iter+1):
 
+        # x0 may already be a stationary point
+        if g.norm(p=normp) <= gtol:
+            warnflag = 0
+            msg = _status_message['success']
+            break
+
         # ==================================
         #   compute Quasi-Newton direction
         # ==================================

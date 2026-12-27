@@ -62,6 +62,12 @@ def _minimize_cg(fun, x0, max_iter=None, gtol=1e-5, normp=float('inf'),
     old_f = f + g.norm() / 2  # Sets the initial step guess to dx ~ 1
 
     for niter in range(1, max_iter + 1):
+        # x0 may already be a stationary point
+        if grad_norm <= gtol:
+            warnflag = 0
+            msg = _status_message['success']
+            break
+
         # delta/gtd
         delta = dot(g, g)
         gtd = dot(g, d)
