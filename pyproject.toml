@@ -7,14 +7,14 @@ name = "pytorch-minimize"
 dynamic = ["version"]
 description = "Newton and Quasi-Newton optimization with PyTorch"
 readme = "README.md"
-requires-python = ">=3.7"
-license = {text = "MIT License"}
+requires-python = ">=3.8"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     {name = "Reuben Feinman", email = "reuben.feinman@nyu.edu"}
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
 dependencies = [
