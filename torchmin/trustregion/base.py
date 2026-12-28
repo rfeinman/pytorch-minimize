@@ -15,12 +15,13 @@ from .._optimize import _status_message
 from ..function import ScalarFunction
 from ..optim.minimizer import Minimizer
 
-status_messages = (
-    _status_message['success'],
-    _status_message['maxiter'],
-    'A bad approximation caused failure to predict improvement.',
-    'A linalg error occurred, such as a non-psd Hessian.',
-)
+status_messages = {
+    0: _status_message['success'],
+    1: _status_message['maxiter'],
+    2: 'A bad approximation caused failure to predict improvement.',
+    3: 'A linalg error occurred, such as a non-psd Hessian.',
+    5: _status_message['callback_stop'],
+}
 
 
 class BaseQuadraticSubproblem(ABC):
@@ -241,15 +242,14 @@ def _minimize_trust_region(fun, x0, subproblem=None, initial_trust_radius=1.,
             # overwritten during the call `subproblem(x_proposed, closure)`
             m = subproblem(x, closure)
 
-        # append the best guess, call back, increment the iteration count
+        # append the best guess, increment the iteration count, call back
         if return_all:
             allvecs.append(x.clone())
+        k += 1
         if callback is not None:
             if callback(x.clone()):
                 warnflag = 5
-                msg = _status_message['callback_stop']
                 break
-        k += 1
 
         # verbosity check
         if disp > 1:
